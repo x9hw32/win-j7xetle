@@ -47,6 +47,7 @@ typedef struct _DEVICE_CONTEXT {
     SIZE_T          I2cLength;
     VHFHANDLE       VhfHandle;
     WDFTIMER        PollTimer;
+    WDFWORKITEM     PollWorkItem;
     WDFSPINLOCK     I2cLock;
     TOUCH_CONTACT   Contacts[MMS_MAX_CONTACTS];
 } DEVICE_CONTEXT, *PDEVICE_CONTEXT;
@@ -221,8 +222,8 @@ static VOID SubmitHidReport(PDEVICE_CONTEXT Ctx) {
     VhfReadReportSubmit(Ctx->VhfHandle, &packet);
 }
 
-static VOID PollTimerFunc(WDFTIMER Timer) {
-    WDFDEVICE device = (WDFDEVICE)WdfTimerGetParentObject(Timer);
+static VOID PollWorkItemFunc(WDFWORKITEM WorkItem) {
+    WDFDEVICE device = (WDFDEVICE)WdfWorkItemGetParentObject(WorkItem);
     PDEVICE_CONTEXT ctx = GetDeviceContext(device);
 
     UCHAR regInfo[2] = { MMS_REG_EVENT_R0, MMS_REG_EVENT_INFO };
@@ -267,6 +268,12 @@ static VOID PollTimerFunc(WDFTIMER Timer) {
     if (changed) {
         SubmitHidReport(ctx);
     }
+}
+
+static VOID PollTimerFunc(WDFTIMER Timer) {
+    WDFDEVICE device = (WDFDEVICE)WdfTimerGetParentObject(Timer);
+    PDEVICE_CONTEXT ctx = GetDeviceContext(device);
+    WdfWorkItemEnqueue(ctx->PollWorkItem);
 }
 
 static VOID EvtVhfGetFeature(
@@ -348,6 +355,7 @@ static NTSTATUS EvtDeviceD0Exit(WDFDEVICE Device, WDF_POWER_DEVICE_STATE TargetS
     UNREFERENCED_PARAMETER(TargetState);
     PDEVICE_CONTEXT ctx = GetDeviceContext(Device);
     WdfTimerStop(ctx->PollTimer, TRUE);
+    WdfWorkItemFlush(ctx->PollWorkItem);
     return STATUS_SUCCESS;
 }
 
@@ -380,12 +388,21 @@ static NTSTATUS EvtDriverDeviceAdd(WDFDRIVER Driver, PWDFDEVICE_INIT DeviceInit)
         return status;
     }
 
+    WDF_WORKITEM_CONFIG workItemConfig;
+    WDF_WORKITEM_CONFIG_INIT(&workItemConfig, PollWorkItemFunc);
+    WDF_OBJECT_ATTRIBUTES workItemAttrs;
+    WDF_OBJECT_ATTRIBUTES_INIT(&workItemAttrs);
+    workItemAttrs.ParentObject = device;
+    status = WdfWorkItemCreate(&workItemConfig, &workItemAttrs, &ctx->PollWorkItem);
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+
     WDF_TIMER_CONFIG timerConfig;
     WDF_TIMER_CONFIG_INIT_PERIODIC(&timerConfig, PollTimerFunc, 10);
     WDF_OBJECT_ATTRIBUTES timerAttrs;
     WDF_OBJECT_ATTRIBUTES_INIT(&timerAttrs);
     timerAttrs.ParentObject = device;
-    timerAttrs.ExecutionLevel = WdfExecutionLevelPassive;
     return WdfTimerCreate(&timerConfig, &timerAttrs, &ctx->PollTimer);
 }
 
