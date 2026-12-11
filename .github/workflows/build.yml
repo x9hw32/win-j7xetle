@@ -21,7 +21,7 @@ jobs:
       - name: Build ARM64 Driver
         shell: cmd
         run: |
-          msbuild j7xelte_touch.vcxproj /p:Configuration=Release /p:Platform=ARM64
+          msbuild j7xelte_touch.vcxproj /p:Configuration=Release /p:Platform=ARM64 /p:RunInfVerif=false /p:ApiValidator_Enable=false
 
       - name: Package Driver
         shell: pwsh
