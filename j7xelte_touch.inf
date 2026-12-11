@@ -1,0 +1,51 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=HIDClass
+ClassGuid={745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider=%ManufacturerName%
+CatalogFile=j7xelte_touch.cat
+DriverVer=12/11/2026,1.0.0.0
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+j7xelte_touch.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName%=Standard,NTARM64
+
+[Standard.NTARM64]
+%DeviceDesc%=Touch_Device, ACPI\EXNS0048
+
+[Touch_Device.NT]
+CopyFiles=Drivers_Dir
+
+[Drivers_Dir]
+j7xelte_touch.sys
+
+[Touch_Device.NT.HW]
+AddReg=Touch_AddReg
+
+[Touch_AddReg]
+HKR,,"LowerFilters",0x00010000,"vhf"
+
+[Touch_Device.NT.Services]
+AddService = j7xelte_touch, 0x00000002, Touch_Service_Inst
+
+[Touch_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\j7xelte_touch.sys
+
+[Strings]
+ManufacturerName = "j7xelte"
+DiskName         = "j7xelte Touch Driver Disk"
+DeviceDesc       = "Samsung Galaxy J7 2016 MELFAS Touchscreen"
+ServiceDesc      = "j7xelte MELFAS Touch VHF Driver"

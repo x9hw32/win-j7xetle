@@ -1,0 +1,37 @@
+name: Build j7xelte ARM64 Touch Driver
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install WDK
+        shell: cmd
+        run: |
+          winget install --id Microsoft.WindowsWDK.10.0.22621 --accept-package-agreements --accept-source-agreements --silent || choco install windowsdriverkit11 -y
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build ARM64 Driver
+        shell: cmd
+        run: |
+          msbuild j7xelte_touch.vcxproj /p:Configuration=Release /p:Platform=ARM64
+
+      - name: Package Driver
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item ARM64\Release\j7xelte_touch.sys dist\
+          Copy-Item j7xelte_touch.inf dist\
+
+      - name: Upload Driver Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: j7xelte-touch-arm64
+          path: dist/
